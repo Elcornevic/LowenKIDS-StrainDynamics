@@ -195,3 +195,71 @@ write.table(final_df, "sgb_sample_counts_tax_households.tsv", sep = "\t", quote 
 
 head(final_df[, c("SGB", "concatenated.aln", "n_households", "n_kids_multi_hh")], 10)
 ```
+
+# 7. Create new sample metadata table for retained households
+
+```{r}
+# 1. Collect all unique cleaned sample IDs present across the final SGB alignments
+retained_samples <- unique(unlist(lapply(final_df$SGB, function(sgb_id) {
+  aln_path <- aln_lookup[[clean_id(sgb_id)]]
+  if (is.null(aln_path) || !file.exists(aln_path)) return(character(0))
+  lines <- readLines(aln_path, warn = FALSE)
+  headers <- lines[startsWith(lines, ">")]
+  sub("_filtered$", "", sub("^>", "", trimws(headers)))
+})))
+
+# 2. Identify the household_ids that passed through into those alignments
+retained_households <- meta_clean %>%
+  filter(sample_id %in% retained_samples) %>%
+  pull(household_id) %>%
+  unique()
+
+# 3. Define hierarchical role order within each household
+role_levels <- c("Kid", "Father", "Mother", "Sister", "Brother")
+
+# 4. Filter, select 6 columns, and sort hierarchically
+master_samples_df <- meta %>%
+  mutate(
+    sample_id_clean    = sub("_filtered$", "", trimws(as.character(metagenome_id))),
+    household_id_clean = trimws(as.character(household_id)),
+    role_clean         = trimws(as.character(role)),
+    ts_raw             = trimws(as.character(timestamp_kid_based)),
+    # Numeric helper so timestamps sort numerically (e.g. 1, 2, 10) even if stored as text
+    ts_num             = suppressWarnings(as.numeric(gsub("[^0-9.-]", "", ts_raw))),
+    role_rank          = match(role_clean, role_levels, nomatch = length(role_levels) + 1L)
+  ) %>%
+  filter(
+    sample_id_clean %in% retained_samples,
+    household_id_clean %in% retained_households
+  ) %>%
+  distinct(sample_id_clean, .keep_all = TRUE) %>%
+  arrange(
+    household_id_clean,
+    role_rank,
+    ts_num,
+    ts_raw,
+    collection_date,
+    metagenome_id
+  ) %>%
+  transmute(
+    `sample-id`         = trimws(as.character(metagenome_id)),
+    household_id        = household_id_clean,
+    role                = role_clean,
+    birthday            = trimws(as.character(birthday)),
+    collection_date     = trimws(as.character(collection_date)),
+    timestamp_kid_based = ts_raw
+  )
+
+write.table(
+  master_samples_df,
+  "retained_households_sample_metadata.tsv",
+  sep = "\t",
+  quote = FALSE,
+  row.names = FALSE,
+  na = "NA"
+)
+
+cat("Total retained households:", n_distinct(master_samples_df$household_id), "\n")
+cat("Total retained samples:", nrow(master_samples_df), "\n")
+head(master_samples_df, 20)
+```
