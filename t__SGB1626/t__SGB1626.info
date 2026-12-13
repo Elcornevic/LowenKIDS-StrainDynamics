@@ -1,0 +1,16 @@
+Clade: t__SGB1626
+Number of samples: 1307
+Number of references: 0
+Number of available markers for the clade: 200
+Filtering parameters:
+	Number of bases to remove when trimming markers: 50
+	Minimum number of markers to make a sample primary: 10
+	Minimum percentage of markers to make a sample primary: 25
+	Minimum number of markers to keep a sample after filtering: 10
+	Minimum percentage of markers to keep a sample after filtering: 25
+	Minimum percentage of samples to keep a marker: 1.0
+Number of markers selected after filtering: 200
+Number of samples after filtering: 229
+Number of references after filtering: 0
+PhyloPhlan phylogenetic precision mode: accurate
+Number of processes used: 24
